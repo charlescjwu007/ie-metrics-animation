@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apple Style IE Metrics - Complete Simulation</title>
+<style>
+  /* --- Minimalist Apple Aesthetics --- */
+  :root {
+    --bg-color: #fbfbfd;
+    --text-main: #1d1d1f;
+    --text-sec: #86868b;
+    --blue: #007aff;
+    --orange: #ff9500;
+    --green: #34c759;
+    --red: #ff3b30;
+    --card-bg: rgba(255, 255, 255, 0.85);
+  }
+
+  body { 
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; 
+    background-color: var(--bg-color); 
+    color: var(--text-main);
+    display: flex; 
+    justify-content: center; 
+    align-items: center; 
+    height: 100vh; 
+    margin: 0; 
+    font-weight: 300;
+  }
+
+  .slide { 
+    width: 1024px; 
+    height: 576px; 
+    background: #ffffff; 
+    border-radius: 16px; 
+    box-shadow: 0 20px 40px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.02); 
+    position: relative; 
+    overflow: hidden; 
+    display: flex;
+    flex-direction: column;
+  }
+
+  h1 {
+    font-size: 24px;
+    font-weight: 500;
+    margin: 30px 40px 10px 40px;
+    letter-spacing: -0.01em;
+  }
+  h1 span { color: var(--text-sec); font-weight: 300; font-size: 18px; margin-left: 10px; }
+
+  /* --- Live Data Dashboard --- */
+  .dashboard {
+    display: flex;
+    gap: 15px;
+    padding: 0 40px;
+    margin-top: 10px;
+    opacity: 0.2;
+    transition: opacity 1s ease;
+  }
+  .dashboard.active { opacity: 1; }
+
+  .kpi-card {
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid rgba(0,0,0,0.05);
+    border-radius: 12px;
+    padding: 16px 20px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  
+  .kpi-title { font-size: 12px; font-weight: 600; color: var(--text-main); letter-spacing: 0.02em; margin-bottom: 8px;}
+  .kpi-value { font-size: 26px; font-weight: 400; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+  .kpi-unit { font-size: 12px; font-weight: 400; color: var(--text-sec); }
+  .kpi-sub { font-size: 11px; color: var(--text-sec); margin-top: 4px; height: 12px; font-variant-numeric: tabular-nums; }
+
+  /* Highlight Effects for Data Linkage */
+  .flash-red { background-color: rgba(255, 59, 48, 0.05) !important; border-color: rgba(255, 59, 48, 0.3) !important; }
+  .flash-green { background-color: rgba(52, 199, 89, 0.05) !important; border-color: rgba(52, 199, 89, 0.3) !important; }
+  .flash-blue { background-color: rgba(0, 122, 255, 0.05) !important; border-color: rgba(0, 122, 255, 0.3) !important; }
+
+  /* --- Pipeline Area --- */
+  .pipeline-wrapper {
+    flex: 1;
+    position: relative;
+    margin: 40px;
+  }
+
+  .pipeline-track {
+    position: absolute;
+    top: 50%; left: 8%; right: 8%; height: 90px;
+    transform: translateY(-50%);
+    border: 2px dashed #e5e5ea;
+    border-radius: 45px;
+    background: #fafafa;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    opacity: 0;
+    transition: all 1s ease;
+  }
+  .pdpm-active .pipeline-track { opacity: 1; }
+  .io-active .pipeline-track { border-color: rgba(0, 122, 255, 0.4); background: #f0f7ff; box-shadow: 0 0 20px rgba(0,122,255,0.05);}
+
+  /* --- Stations (PDPM) --- */
+  .station {
+    width: 60px; height: 60px;
+    background: #fff;
+    border: 3px solid var(--orange);
+    border-radius: 50%;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    position: relative; z-index: 10;
+    box-shadow: 0 4px 12px rgba(255, 149, 0, 0.15);
+    opacity: 0; transform: scale(0.8);
+    transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .pdpm-active .station { opacity: 1; transform: scale(1); }
+  
+  .station span { font-size: 13px; font-weight: 600; color: var(--text-main); }
+  .stn-cap { position: absolute; bottom: -22px; font-size: 11px; font-weight: 500; color: var(--text-sec); white-space: nowrap; opacity: 0; transition: opacity 0.5s; }
+  .pdpm-active .stn-cap { opacity: 1; }
+
+  /* Dynamic Bottleneck */
+  .station.bottleneck { border-color: var(--red); box-shadow: 0 0 15px rgba(255,59,48,0.2); }
+  .station.bottleneck span { color: var(--red); }
+  .station.bottleneck .stn-cap { color: var(--red); font-weight: 700; }
+
+  /* --- I/O Labels --- */
+  .io-label {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    font-size: 15px; font-weight: 600; color: var(--blue);
+    text-align: center; opacity: 0; transition: opacity 1s;
+  }
+  .io-label small { display: block; font-size: 10px; color: var(--text-sec); font-weight: 400; margin-top:2px;}
+  .input-label { left: 0; }
+  .output-label { right: 0; }
+  .io-active .io-label { opacity: 1; }
+
+  /* --- Flow Layer (Canvas for JS Entities) --- */
+  .flow-layer { 
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; 
+    z-index: 5; border-radius: 45px; overflow: hidden; pointer-events: none;
+  }
+
+  /* Entity Styling */
+  .entity-tdm {
+    width: 24px; height: 24px; background: var(--green); border-radius: 6px;
+    position: absolute; display: flex; justify-content: center; align-items: center;
+    box-shadow: 0 3px 8px rgba(52, 199, 89, 0.4); z-index: 20;
+  }
+  .entity-tdm::after { content: '⏱'; font-size: 14px; color: white; }
+
+  .entity-wip {
+    width: 14px; height: 14px; background: rgba(52, 199, 89, 0.85); border-radius: 4px;
+    position: absolute; box-shadow: 0 2px 5px rgba(52, 199, 89, 0.3); z-index: 5;
+  }
+
+  /* --- Descriptions Tray --- */
+  .descriptions {
+    display: flex; gap: 20px; padding: 0 40px; margin-bottom: 30px; height: 90px;
+  }
+  .desc-item {
+    flex: 1; border-top: 1px solid #e5e5ea; padding-top: 12px; opacity: 0; transform: translateY(10px);
+    transition: all 0.6s ease;
+  }
+  .desc-item h3 { font-size: 12px; font-weight: 600; margin: 0 0 6px 0; }
+  .desc-item p { font-size: 11px; color: var(--text-sec); line-height: 1.4; margin: 0; }
+  
+  .pdpm-active .d-pdpm { opacity: 1; transform: translateY(0); border-color: var(--orange); }
+  .tdm-active .d-tdm { opacity: 1; transform: translateY(0); border-color: var(--red); }
+  .wip-active .d-wip { opacity: 1; transform: translateY(0); border-color: var(--green); }
+  .io-active .d-io { opacity: 1; transform: translateY(0); border-color: var(--blue); }
+
+  /* --- Controls --- */
+  .controls { position: absolute; top: 30px; right: 40px; display: flex; gap: 8px; z-index: 50; }
+  .step-btn {
+    padding: 6px 14px; border: 1px solid #e5e5ea; border-radius: 20px; background: #fff;
+    color: var(--text-main); font-weight: 500; font-family: inherit; cursor: pointer; transition: 0.3s; font-size: 11px;
+  }
+  .step-btn.active { background: var(--text-main); color: #fff; border-color: var(--text-main); }
+  .step-btn:hover:not(.active) { background: #f5f5f7; }
+
+</style>
+</head>
+<body id="slideBody">
+  <div class="slide">
+    
+    <div class="controls">
+      <button class="step-btn" id="btn0" onclick="setStep(0)">Reset</button>
+      <button class="step-btn" id="btn1" onclick="setStep(1)">1. PDPM</button>
+      <button class="step-btn" id="btn2" onclick="setStep(2)">2. TDM</button>
+      <button class="step-btn" id="btn3" onclick="setStep(3)">3. WIP</button>
+      <button class="step-btn" id="btn4" onclick="setStep(4)">4. I/O</button>
+    </div>
+
+    <h1>Process Metrics <span>Discrete Event Simulation</span></h1>
+
+    <!-- KPI Dashboard -->
+    <div class="dashboard" id="dashboard">
+      <div class="kpi-card" id="card-pdpm">
+        <div class="kpi-title" style="color: var(--orange);">PDPM UPH</div>
+        <div class="kpi-value"><span id="val-pdpm">0</span> <span class="kpi-unit">UPH</span></div>
+        <div class="kpi-sub" id="sub-pdpm">System Theoretical Capacity</div>
+      </div>
+      <div class="kpi-card" id="card-tdm">
+        <div class="kpi-title" style="color: var(--red);">TDM (Flow Time)</div>
+        <div class="kpi-value"><span id="val-tdm">--</span> <span class="kpi-unit">mins</span></div>
+        <!-- Average updates in real-time -->
+        <div class="kpi-sub" id="sub-tdm">Avg: <strong style="color:var(--text-main); font-weight:600;">--</strong> mins (n=0)</div>
+      </div>
+      <div class="kpi-card" id="card-wip">
+        <div class="kpi-title" style="color: var(--green);">WIP</div>
+        <div class="kpi-value"><span id="val-wip">0</span> <span class="kpi-unit">units</span></div>
+        <!-- Dynamic Stacking Info -->
+        <div class="kpi-sub" id="sub-wip">Line Water Level</div>
+      </div>
+      <div class="kpi-card" id="card-out">
+        <div class="kpi-title" style="color: var(--blue);">Input/Output</div>
+        <div class="kpi-value"><span id="val-out">0</span> <span class="kpi-unit">UPH</span></div>
+        <!-- Live Input & Output Quantities -->
+        <div class="kpi-sub" id="sub-out">In: <strong id="val-cum-in" style="color: var(--text-main); font-weight:600;">0</strong> | Out: <strong id="val-cum-out" style="color: var(--text-main); font-weight:600;">0</strong></div>
+      </div>
+    </div>
+
+    <!-- Animation Pipeline -->
+    <div class="pipeline-wrapper">
+      <div class="io-label input-label">INPUT<br><small>Material In</small></div>
+      <div class="io-label output-label">OUTPUT<br><small>Yield Out</small></div>
+
+      <div class="pipeline-track">
+        <!-- JS Canvas for Flowing Entities -->
+        <div id="flow-layer" class="flow-layer"></div>
+
+        <!-- Stations dynamically injected -->
+        <div id="stations-container" style="display:contents;"></div>
+      </div>
+    </div>
+
+    <!-- Descriptions Tray -->
+    <div class="descriptions">
+      <div class="desc-item d-pdpm">
+        <h3 style="color: var(--orange);">1. PDPM (Capability)</h3>
+        <p>Base capacity. 6 stations generated with random UPH (221-280). The lowest defines the process <b>Bottleneck</b> limit.</p>
+      </div>
+      <div class="desc-item d-tdm">
+        <h3 style="color: var(--red);">2. TDM (Duration)</h3>
+        <p>Watch the ⏱ units flow. Every unit's time randomly <b>fluctuates</b>. Dashboard records individual times and updates the <b>live average</b>.</p>
+      </div>
+      <div class="desc-item d-wip">
+        <h3 style="color: var(--green);">3. WIP (Data Linkage)</h3>
+        <p>Pure-green WIP units flood in. They dynamically <b>stack</b> at the bottleneck. Data linkages tie TDM & WIP to every single output.</p>
+      </div>
+      <div class="desc-item d-io">
+        <h3 style="color: var(--blue);">4. Input/Output</h3>
+        <p>Fully simulated. <b>Cum Input & Output</b> tightly track entities entering and exiting, maintaining mathematical conservation.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Data Models & Core IE Math ---
+    let processData = {};
+    let isSpawning = false;
+    let spawnTimeout = null;
+    
+    // Core Linkage Variables
+    let tdmHistory = { count: 0, sum: 0 };
+    let baseWip = 0;       // Implicit background WIP (machines/buffers)
+    let dynamicWip = 0;    // Active animated entities WIP
+    let cumInput = 0;      
+    let cumOutput = 0;     
+    
+    function initProcessData() {
+      let stations = [];
+      let minUph = 999, minIdx = 0;
+      
+      for(let i=0; i<6; i++) {
+        let uph = Math.floor(Math.random() * (280 - 221 + 1)) + 221;
+        stations.push(uph);
+        if(uph < minUph) { minUph = uph; minIdx = i; }
+      }
+      
+      let outputUph = minUph - Math.floor(Math.random() * 4); 
+      let theoreticalWip = Math.floor(Math.random() * (350 - 200 + 1)) + 200;
+      let tdmBase = (theoreticalWip / outputUph) * 60; // Minutes
+
+      processData = {
+        stations: stations, minUph: minUph, minIdx: minIdx,
+        outputUph: outputUph, theoreticalWip: theoreticalWip, baseTdm: tdmBase
+      };
+
+      // Reset Simulation State
+      baseWip = processData.theoreticalWip - 40; // Leave room for dynamic DOM entities
+      dynamicWip = 0;
+      cumOutput = 12500;
+      cumInput = cumOutput + baseWip; // Strict conservation: In = Out + WIP
+      tdmHistory = { count: 0, sum: 0 };
+      
+      renderStations();
+    }
+
+    function renderStations() {
+      const container = document.getElementById('stations-container');
+      container.innerHTML = '';
+      processData.stations.forEach((uph, i) => {
+        let isBottleneck = (i === processData.minIdx) ? 'bottleneck' : '';
+        container.innerHTML += `
+          <div class="station ${isBottleneck}" style="animation-delay: ${0.1 * i}s;">
+            <span>S${i+1}</span>
+            <div class="stn-cap">${uph} UPH</div>
+          </div>
+        `;
+      });
+    }
+
+    // --- Discrete Event Simulation Engine (Web Animations API) ---
+    
+    function scheduleSpawn() {
+      if (!isSpawning || currentStep < 2) return;
+
+      // Type: TDM (clock) in Step 2, WIP (pure green) in Step 3+
+      const type = currentStep === 2 ? 'tdm' : 'wip';
+      spawnEntity(type);
+
+      // Randomize spawn interval (Fast for WIP, Slow for TDM isolation)
+      const delay = currentStep === 2 
+        ? (1500 + Math.random() * 1000)  // Slow: 1.5 - 2.5s
+        : (250 + Math.random() * 300);   // Fast: 250 - 550ms
+
+      spawnTimeout = setTimeout(scheduleSpawn, delay);
+    }
+
+    function spawnEntity(type) {
+      const layer = document.getElementById('flow-layer');
+      const el = document.createElement('div');
+      el.className = type === 'tdm' ? 'entity-tdm' : 'entity-wip';
+      
+      // Calculate realistic fluctuating TDM for this specific entity (+/- 15%)
+      const variation = 1 + (Math.random() * 0.3 - 0.15); 
+      const actualTdmMins = processData.baseTdm * variation;
+      
+      // Scale to screen animation time (e.g. 45 mins -> 4.5 seconds)
+      const animDurationMs = (actualTdmMins / 10) * 1000; 
+      
+      layer.appendChild(el);
+
+      // --- DATA LINKAGE: ON INPUT (Entity enters) ---
+      let batchSize = type === 'tdm' ? 1 : Math.floor(Math.random() * 3 + 2); // WIP represents 2-4 units
+      dynamicWip += batchSize;
+      cumInput += batchSize;
+      
+      if (currentStep >= 3) updateWipDisplay();
+      if (currentStep >= 4) document.getElementById('val-cum-in').innerText = cumInput.toLocaleString();
+
+      // Build keyframes for physical bottleneck stacking
+      const bottleneckPct = 12 + (processData.minIdx * 15);
+      const topOffset = type === 'wip' ? (37 + (Math.random() * 30 - 15)) : 33; // Scatter Y for WIP
+      const stackYOffset = type === 'wip' ? topOffset + (Math.random() * 20 - 10) : 33; // Enhance stacking messiness
+      
+      const keyframes = [
+        { left: '-10%', transform: `translateY(${topOffset}px)` },
+        { left: Math.max(0, bottleneckPct - 12) + '%', transform: `translateY(${topOffset}px)`, offset: 0.30 }, // Fast approach
+        { left: (bottleneckPct + 4) + '%', transform: `translateY(${stackYOffset}px)`, offset: 0.75 }, // Slow & stack through bottleneck
+        { left: '110%', transform: `translateY(${topOffset}px)` } // Fast exit
+      ];
+
+      const anim = el.animate(keyframes, { duration: animDurationMs, easing: 'linear', fill: 'forwards' });
+
+      // --- DATA LINKAGE: ON OUTPUT (Entity finishes) ---
+      anim.onfinish = () => {
+        el.remove();
+        
+        // 1. ALL entities (TDM & WIP) update the TDM card on output
+        if (currentStep >= 2) {
+          tdmHistory.count++;
+          tdmHistory.sum += actualTdmMins;
+          const avg = tdmHistory.sum / tdmHistory.count;
+          
+          document.getElementById('val-tdm').innerText = actualTdmMins.toFixed(1);
+          document.getElementById('sub-tdm').innerHTML = `Avg: <strong style="color:var(--text-main); font-weight:600;">${avg.toFixed(1)}</strong> mins (n=${tdmHistory.count})`;
+          
+          flashCard('card-tdm', 'flash-red');
+        }
+
+        // 2. Output & WIP deduction
+        dynamicWip -= batchSize;
+        cumOutput += batchSize;
+
+        if (currentStep >= 3) {
+          updateWipDisplay();
+        }
+        
+        if (currentStep >= 4) {
+          document.getElementById('val-cum-out').innerText = cumOutput.toLocaleString();
+          flashCard('card-out', 'flash-blue');
+        }
+      };
+    }
+
+    function updateWipDisplay() {
+      let totalWip = baseWip + dynamicWip;
+      document.getElementById('val-wip').innerText = totalWip.toLocaleString();
+      
+      // Calculate visual stacking quantity (approx 65-75% of WIP trapped at bottleneck)
+      let stackQty = Math.floor(totalWip * (0.65 + Math.random() * 0.1));
+      document.getElementById('sub-wip').innerHTML = `Stacking sharply at <b>S${processData.minIdx + 1}</b> (Qty: <strong style="color:var(--text-main); font-weight:600;">${stackQty}</strong>)`;
+    }
+
+    function flashCard(cardId, flashClass) {
+      const card = document.getElementById(cardId);
+      card.classList.add(flashClass);
+      setTimeout(() => card.classList.remove(flashClass), 200);
+    }
+
+    function animateNumber(element, start, end, duration) {
+      let startTimestamp = null;
+      const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        element.innerHTML = Math.floor(progress * (end - start) + start).toLocaleString();
+        if (progress < 1) window.requestAnimationFrame(step);
+      };
+      window.requestAnimationFrame(step);
+    }
+
+    // --- Steps Controller ---
+    const body = document.getElementById('slideBody');
+    const dashboard = document.getElementById('dashboard');
+    
+    function setStep(step) {
+      currentStep = step;
+      
+      for(let i=0; i<=4; i++) {
+        document.getElementById('btn'+i).classList.toggle('active', i === step);
+      }
+      
+      body.classList.toggle('pdpm-active', step >= 1);
+      body.classList.toggle('tdm-active', step >= 2);
+      body.classList.toggle('wip-active', step >= 3);
+      body.classList.toggle('io-active', step >= 4);
+      dashboard.classList.toggle('active', step >= 1);
+
+      if (step === 0) {
+        clearTimeout(spawnTimeout);
+        isSpawning = false;
+        document.getElementById('flow-layer').innerHTML = '';
+        initProcessData(); 
+        
+        document.getElementById('val-pdpm').innerText = "0"; 
+        document.getElementById('sub-pdpm').innerText = "System Theoretical Capacity";
+        document.getElementById('val-tdm').innerText = "--"; 
+        document.getElementById('sub-tdm').innerHTML = `Avg: <strong style="color:var(--text-main); font-weight:600;">--</strong> mins (n=0)`;
+        document.getElementById('val-wip').innerText = "0"; 
+        document.getElementById('sub-wip').innerText = "Line Water Level";
+        document.getElementById('val-out').innerText = "0"; 
+        document.getElementById('val-cum-in').innerText = "0";
+        document.getElementById('val-cum-out').innerText = "0";
+      }
+      
+      if (step >= 1) {
+        animateNumber(document.getElementById('val-pdpm'), 0, processData.minUph, 1000);
+        document.getElementById('sub-pdpm').innerHTML = `Bottleneck at <b>S${processData.minIdx + 1}</b> limits capacity`;
+      }
+
+      if (step >= 2) {
+        if (!isSpawning) {
+          isSpawning = true;
+          scheduleSpawn(); 
+        }
+      } else {
+        isSpawning = false;
+      }
+
+      if (step >= 3 && step < 4) {
+        // Ensure WIP populates instantly visually on click
+        updateWipDisplay();
+      }
+
+      if (step >= 4) {
+        animateNumber(document.getElementById('val-out'), 0, processData.outputUph, 1000);
+        document.getElementById('val-cum-in').innerText = cumInput.toLocaleString();
+        document.getElementById('val-cum-out').innerText = cumOutput.toLocaleString();
+      }
+    }
+
+    // Initialize
+    initProcessData();
+  </script>
+</body>
+</html>
